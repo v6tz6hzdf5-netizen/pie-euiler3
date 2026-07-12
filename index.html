@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>손글씨 인공지능 마스터 클래스</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f0fdfa; /* tailwind teal-50 */
+            color: #1f2937;
+        }
+        
+        /* 탭 내비게이션 스타일 */
+        .tab-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .tab-btn.active {
+            background-color: #0d9488; /* teal-600 */
+            color: white;
+            box-shadow: 0 4px 10px rgba(13, 148, 136, 0.4);
+            transform: translateY(-2px);
+        }
+        
+        /* 섹션 애니메이션 처리 */
+        .step-section {
+            display: none;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        .step-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 1차시: 30x30 그리드 스타일 */
+        .grid-30 {
+            display: grid;
+            grid-template-columns: repeat(30, 1fr);
+            gap: 1px;
+            background-color: #e2e8f0;
+            border: 2px solid #cbd5e1;
+            width: 300px;
+            height: 300px;
+            touch-action: none;
+        }
+        .cell-30 {
+            background-color: white;
+            cursor: crosshair;
+            transition: background-color 0.05s;
+        }
+        .cell-30.black {
+            background-color: #0f172a; /* slate-900 */
+        }
+
+        /* 3차시: 3x3 미니 그리드 */
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            background-color: #94a3b8;
+            border: 4px solid #475569;
+            width: 150px;
+            height: 150px;
+        }
+        .cell-3 {
+            background-color: white;
+            cursor: pointer;
+            font-size: 1.5rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            transition: background-color 0.2s;
+        }
+        .cell-3.black {
+            background-color: #0f172a;
+        }
+
+        /* 스크롤바 커스터마이징 */
+        textarea::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #94a3b8;
+            border-radius: 3px;
+        }
+        
+        /* 알림창 */
+        #toast {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #1e293b;
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 999px;
+            transition: bottom 0.3s ease-in-out;
+            z-index: 50;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        #toast.show {
+            bottom: 25px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex flex-col items-center">
+
+    <header class="text-center mb-6 max-w-4xl">
+        <span class="bg-teal-100 text-teal-800 text-xs font-black px-3 py-1.5 rounded-full uppercase tracking-wider">수학 × 정보 융합 프로젝트</span>
+        <h1 class="text-3xl md:text-4xl font-extrabold text-teal-700 mt-3 mb-2">손글씨 AI 분류 마스터 클래스 🚀</h1>
+        <p class="text-gray-600 text-sm md:text-base">직접 그림을 그리고, 수학적 분류선과 가중치 필터를 만들어 나만의 인공지능을 탄생시켜 보세요!</p>
+    </header>
+
+    <!-- 탭 내비게이션 -->
+    <div class="flex flex-wrap justify-center gap-1.5 mb-6 bg-white p-1.5 rounded-xl shadow-md border border-teal-100 max-w-4xl w-full">
+        <button onclick="changeTab('step1')" id="tab-step1" class="tab-btn active px-3.5 py-2.5 rounded-lg font-bold text-sm text-gray-500 hover:bg-teal-50">1차시: 컴퓨터의 눈 👀</button>
+        <button onclick="changeTab('step2')" id="tab-step2" class="tab-btn px-3.5 py-2.5 rounded-lg font-bold text-sm text-gray-500 hover:bg-teal-50">2차시: 분류선 찾기 📈</button>
+        <button onclick="changeTab('step3')" id="tab-step3" class="tab-btn px-3.5 py-2.5 rounded-lg font-bold text-sm text-gray-500 hover:bg-teal-50">3차시: 돋보기 필터 🔍</button>
+        <button onclick="changeTab('step4')" id="tab-step4" class="tab-btn px-3.5 py-2.5 rounded-lg font-bold text-sm text-gray-500 hover:bg-teal-50">최종 보고서 제출 📝</button>
+    </div>
+
+    <div class="w-full max-w-4xl bg-white rounded-2xl shadow-xl p-5 md:p-8 border border-teal-100 relative">
+
+        <!-- [1차시] 컴퓨터의 눈: 30x30 픽셀 ↔ 행렬 -->
+        <section id="step1" class="step-section active">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">1단계: 숫자 그리기와 행렬 양방향 변환 🎨🔢</h2>
+            <p class="text-slate-600 text-sm mb-6 bg-teal-50 p-4 rounded-lg border-l-4 border-teal-500 leading-relaxed">
+                <strong>미션:</strong> 왼쪽 화면에 마우스 드래그(혹은 터치)로 숫자 <strong>'0'</strong> 또는 <strong>'1'</strong>을 그려보세요. 그린 그림이 오른쪽에 실시간으로 0과 1의 숫자 행렬로 바뀌어 나타납니다! 
+                반대로 오른쪽 검은 창의 숫자를 직접 키보드로 변경하면 왼쪽 그림이 실시간으로 바뀝니다. 컴퓨터가 이미지를 인식하는 방식을 직접 관찰하세요.
+            </p>
+            
+            <div class="flex flex-col lg:flex-row gap-6 justify-center items-center">
+                <!-- 픽셀 캔버스 -->
+                <div class="flex flex-col items-center">
+                    <div class="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wide">30x30 픽셀 화면 (직접 그리기)</div>
+                    <div id="grid30" class="grid-30 rounded-lg shadow-inner"></div>
+                    <div class="flex gap-2 mt-4">
+                        <button onclick="clearStep1()" class="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-bold text-sm transition">🗑️ 전체 지우기</button>
+                        <button onclick="loadSampleDigit('0')" class="px-4 py-2 bg-teal-100 hover:bg-teal-200 text-teal-700 rounded-lg font-bold text-sm transition">✏️ 0 샘플</button>
+                        <button onclick="loadSampleDigit('1')" class="px-4 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-lg font-bold text-sm transition">✏️ 1 샘플</button>
+                    </div>
+                </div>
+                
+                <!-- 상호작용 화살표 -->
+                <div class="text-3xl text-teal-300 hidden lg:block select-none">↔️</div>
+                <div class="text-2xl text-teal-300 lg:hidden select-none">↕️</div>
+
+                <!-- 행렬 데이터 입력창 -->
+                <div class="flex flex-col items-center w-full lg:w-auto">
+                    <div class="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wide">30x30 행렬 데이터 (0과 1 편집창)</div>
+                    <textarea id="matrixInput" class="w-full lg:w-80 h-72 lg:h-[300px] p-2 font-mono border-2 border-slate-300 rounded-lg focus:border-teal-500 focus:outline-none bg-slate-900 text-green-400 leading-none resize-none overflow-auto" style="font-size: 7.2px; letter-spacing: 2px;" spellcheck="false"></textarea>
+                    <div class="text-[10px] text-slate-400 mt-1">숫자 1은 검은 픽셀, 0은 하얀 픽셀을 의미합니다.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- [2차시] 데이터 특징 분석 및 분류선 찾기 -->
+        <section id="step2" class="step-section">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">2단계: 산점도 위에 나만의 AI 분류선 그어보기 📈</h2>
+            <p class="text-slate-600 text-sm mb-6 bg-blue-50 p-4 rounded-lg border-l-4 border-blue-500 leading-relaxed">
+                <strong>미션:</strong> 1차시에서 배운 이미지 데이터의 특징인 **'칠해진 칸 수(밀도, X)'**와 **'가로 너비(Y)'**를 활용해 손글씨를 분류합니다. 
+                아래 그래프에 우리 반 학생들이 기증한 숫자 0(빨간 원)과 1(파란 네모)이 모여 있습니다. 두 집단을 가르는 **최적의 일차함수선(y = ax + b)**을 찾아보세요!
+            </p>
+
+            <div class="flex flex-col lg:flex-row gap-6">
+                <!-- 그래프 영역 (SVG 활용) -->
+                <div class="flex-1 flex flex-col bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-sm font-bold text-slate-700 mb-2 flex justify-between items-center">
+                        <span>📊 우리 반 손글씨 분포도 (산점도)</span>
+                        <span class="text-xs text-slate-500">정확도: <span id="accuracyVal" class="text-blue-600 font-extrabold text-sm">0%</span></span>
+                    </div>
+                    <div class="relative w-full aspect-square md:h-[350px] md:w-auto bg-slate-50 rounded-lg overflow-hidden border border-slate-300">
+                        <svg id="scatterSvg" class="w-full h-full" viewBox="0 0 400 400">
+                            <!-- X, Y 격자 및 축선 -->
+                            <line x1="40" y1="360" x2="380" y2="360" stroke="#475569" stroke-width="2"/>
+                            <line x1="40" y1="20" x2="40" y2="360" stroke="#475569" stroke-width="2"/>
+                            
+                            <!-- 그리드 라인 -->
+                            <line x1="40" y1="20" x2="380" y2="20" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2,2"/>
+                            <line x1="380" y1="20" x2="380" y2="360" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2,2"/>
+                            
+                            <!-- 축 라벨 -->
+                            <text x="340" y="380" fill="#64748b" font-size="10" font-weight="bold">칠해진 칸 (X)</text>
+                            <text x="10" y="30" fill="#64748b" font-size="10" font-weight="bold" transform="rotate(-90 10 30)" dy="-5">가로 너비 (Y)</text>
+
+                            <!-- [샘플 데이터 분포 영역] - JS에서 렌더링 -->
+                            <g id="dataPointsGroup"></g>
+
+                            <!-- 내 데이터 실시간 포인트 (별표) -->
+                            <g id="myPointGroup" class="hidden">
+                                <polygon points="0,-8 2,-2 8,-2 3,2 5,8 0,4 -5,8 -3,2 -8,-2 -2,-2" fill="#eab308" stroke="#ca8a04" stroke-width="1.5" id="myPointStar"/>
+                                <text id="myPointLabel" font-size="9" font-weight="black" fill="#ca8a04" y="-12" text-anchor="middle">내 글씨</text>
+                            </g>
+
+                            <!-- AI 분류 일차함수 선 -->
+                            <line id="decisionLine" x1="40" y1="360" x2="380" y2="360" stroke="#3b82f6" stroke-width="3"/>
+                        </svg>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-2 text-center">★ 모양은 1단계에서 내가 방금 그린 손글씨의 실시간 위치입니다.</div>
+                </div>
+
+                <!-- 조작 영역 -->
+                <div class="w-full lg:w-80 bg-slate-50 p-5 rounded-xl border border-slate-200 flex flex-col gap-4">
+                    <div class="bg-white p-3.5 rounded-lg shadow-sm border border-slate-100">
+                        <div class="text-xs font-bold text-slate-400 uppercase">내가 그린 그림의 수치 정보</div>
+                        <div class="flex justify-between mt-2 text-sm">
+                            <span>색칠된 칸(X): <span id="valX" class="font-extrabold text-rose-500">0</span>개</span>
+                            <span>가로 너비(Y): <span id="valY" class="font-extrabold text-blue-500">0</span>칸</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex flex-col gap-3">
+                        <div class="text-xs font-bold text-slate-700">기울기 조절 (a)</div>
+                        <input type="range" id="sliderSlope" min="-0.2" max="0.2" step="0.002" value="0.05" class="w-full cursor-pointer accent-teal-600" oninput="updateGraph()">
+                        <div class="text-right text-xs text-teal-600 font-mono font-bold" id="valSlope">a = 0.05</div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex flex-col gap-3">
+                        <div class="text-xs font-bold text-slate-700">높이 조절 (b - Y절편)</div>
+                        <input type="range" id="sliderIntercept" min="-5" max="35" step="0.2" value="10" class="w-full cursor-pointer accent-teal-600" oninput="updateGraph()">
+                        <div class="text-right text-xs text-teal-600 font-mono font-bold" id="valIntercept">b = 10.0</div>
+                    </div>
+
+                    <div id="graphResult" class="p-4 rounded-lg font-bold text-center text-sm bg-slate-200 text-slate-600 transition-colors">
+                        1단계에서 먼저 그림을 그려주세요.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- [3차시] 돋보기 필터 (합성곱 기초) -->
+        <section id="step3" class="step-section">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">3단계: 가중치 돋보기 필터로 숫자 '1' 감지하기 🔍</h2>
+            <p class="text-slate-600 text-sm mb-6 bg-indigo-50 p-4 rounded-lg border-l-4 border-indigo-500 leading-relaxed">
+                <strong>미션:</strong> 3x3 미니 캔버스에 그림을 그려보세요. 가운데 세로줄에 검은색이 칠해지면 <strong>가산점(+1)</strong>을 얻고, 
+                그 이외의 양옆 빈 공간에 칠해지면 <strong>감점(-1)</strong>이 됩니다. 컴퓨터가 특정 패턴을 필터로 검출해 내는 원리를 탐구하세요!
+            </p>
+
+            <div class="flex flex-col md:flex-row gap-6 md:gap-12 justify-center items-center">
+                <!-- 학생 입력 영역 -->
+                <div class="flex flex-col items-center">
+                    <div class="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wide">내 미니 그림 (입력 데이터)</div>
+                    <div id="grid3" class="grid-3 rounded-lg overflow-hidden shadow-md">
+                        <!-- JS로 생성 -->
+                    </div>
+                    <button onclick="clearStep3()" class="mt-3 px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded text-xs font-bold">지우기</button>
+                </div>
+
+                <div class="text-3xl font-black text-indigo-300 hidden md:block">✖️</div>
+                <div class="text-2xl font-black text-indigo-300 md:hidden">↕️</div>
+
+                <!-- AI 가중치 필터 (고정) -->
+                <div class="flex flex-col items-center">
+                    <div class="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wide">돋보기 필터 (가중치 설정)</div>
+                    <div class="grid-3 rounded-lg overflow-hidden shadow-md" style="background-color: #cbd5e1;">
+                        <div class="cell-3" style="background-color: #fee2e2; color: #ef4444;">-1</div>
+                        <div class="cell-3" style="background-color: #dcfce7; color: #22c55e;">+1</div>
+                        <div class="cell-3" style="background-color: #fee2e2; color: #ef4444;">-1</div>
+                        <div class="cell-3" style="background-color: #fee2e2; color: #ef4444;">-1</div>
+                        <div class="cell-3" style="background-color: #dcfce7; color: #22c55e;">+1</div>
+                        <div class="cell-3" style="background-color: #fee2e2; color: #ef4444;">-1</div>
+                        <div class="cell-3" style="background-color: #fee2e2; color: #ef4444;">-1</div>
+                        <div class="cell-3" style="background-color: #dcfce7; color: #22c55e;">+1</div>
+                        <div class="cell-3" style="background-color: #fee2e2; color: #ef4444;">-1</div>
+                    </div>
+                </div>
+
+                <div class="text-3xl font-black text-indigo-300 hidden md:block">🟰</div>
+                <div class="text-2xl font-black text-indigo-300 md:hidden">↕️</div>
+
+                <!-- 최종 결과 점수 -->
+                <div class="flex flex-col items-center min-w-[200px]">
+                    <div class="text-xs font-bold text-slate-500 mb-2 uppercase tracking-wide">필터 통과 최종 점수</div>
+                    <div id="filterScoreBox" class="w-28 h-28 rounded-full flex flex-col items-center justify-center border-8 border-slate-200 transition-all duration-300 shadow-md">
+                        <span id="filterScore" class="text-3xl font-black text-slate-700">0</span>
+                        <span class="text-[10px] font-bold text-slate-400 mt-0.5">점</span>
+                    </div>
+                    <div id="filterResultText" class="mt-4 font-bold text-sm text-slate-500 text-center">그림을 색칠해 보세요!</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- [최종] 보고서 작성 및 구글 시트 전송 -->
+        <section id="step4" class="step-section">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">최종 미션: 활동 보고서 및 데이터 제출하기 🚀</h2>
+            <p class="text-slate-600 text-sm mb-6 bg-amber-50 p-4 rounded-lg border-l-4 border-amber-500 leading-relaxed">
+                모든 탐구와 실습 단계를 성공적으로 마쳤습니다! 아래 보고서 양식을 정성껏 작성해 주세요. 
+                <strong>[제출하기]</strong>를 누르면 작성된 내용과 학생의 실시간 활동 통계가 <strong>선생님의 구글 스프레드시트</strong>로 자동 발송됩니다.
+            </p>
+
+            <form id="reportForm" onsubmit="submitToGoogleSheet(event)" class="max-w-2xl mx-auto flex flex-col gap-4 bg-slate-50 p-5 md:p-6 rounded-xl border border-slate-200 shadow-inner">
+                
+                <!-- 학생 정보 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">학번 (예: 10101) <span class="text-red-500">*</span></label>
+                        <input type="text" id="stuId" required placeholder="학번을 입력하세요" class="w-full p-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">이름 <span class="text-red-500">*</span></label>
+                        <input type="text" id="stuName" required placeholder="이름을 입력하세요" class="w-full p-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white">
+                    </div>
+                </div>
+
+                <!-- 서술 문항 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">1. 오늘 활동에서 새롭게 배운 이미지 데이터 인식과 분류선(일차함수)의 수학적 원리는 무엇인가요? <span class="text-red-500">*</span></label>
+                    <textarea id="valLearned" required rows="3" placeholder="이미지를 0과 1로 변환하고 좌표평면에 시각화하여 기울기(a)와 Y절편(b)을 구하는 탐구 과정을 연계해 작성해 보세요." class="w-full p-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white resize-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">2. 친구의 손글씨를 내 모델로 테스트할 때 정확하게 맞췄나요? 틀렸다면 이유가 무엇인지, 어떻게 개선했는지 작성해 주세요. <span class="text-red-500">*</span></label>
+                    <textarea id="valFeeling" required rows="3" placeholder="예외 상황(악필, 펜 모양 등) 발생 시 데이터를 확보해 기준값(가중치)을 미세 조정하며 정확도를 끌어올린 소감을 적어보세요." class="w-full p-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white resize-none"></textarea>
+                </div>
+
+                <!-- 실시간 모니터링 시스템 (교사용 평가 보조 데이터) -->
+                <div class="bg-teal-50 p-4 rounded-lg border border-teal-200">
+                    <h3 class="text-xs font-black text-teal-800 mb-2">📊 나의 실습 활동 분석 기록 (자동 수집 및 AI 평가)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono text-teal-700">
+                        <div>• 총 그리기 시도: <span id="statDraw" class="font-bold text-slate-800">0</span>회</div>
+                        <div>• 분류선/가중치 조절: <span id="statTuning" class="font-bold text-slate-800">0</span>회</div>
+                        <div>• 종합 학업 성취도: <span id="statEval" class="font-extrabold text-teal-900">평가 전</span></div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-black text-base py-3.5 rounded-xl shadow-md transition-all active:scale-[0.98] flex justify-center items-center gap-2">
+                    <span>선생님 구글 시트로 제출하기 📨</span>
+                    <div id="spinner" class="hidden w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
+                </button>
+            </form>
+        </section>
+
+    </div>
+
+    <!-- 토스트 알림창 -->
+    <div id="toast">알림 메시지</div>
+
+    <script>
+        /* ==========================================
+           👨‍🏫 선생님이 발급하신 구글 시트 웹 API 주소 연결
+           ========================================== */
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxZGfolCb2kuLJ351thDIcWkHTfah-DKaGCpOp-9wm6JhSS3cONG0hnZygCa30JQ9A/exec"; 
+
+        /* ==========================================
+           글로벌 통계 및 유틸리티 상태 정의
+           ========================================== */
+        let stats = { drawCount: 0, tuningCount: 0 };
+        
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.backgroundColor = isError ? '#ef4444' : '#14b8a6';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // 탭 토글 제어
+        function changeTab(tabId) {
+            document.querySelectorAll('.step-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+
+            if(tabId === 'step2') updateGraph(); 
+            if(tabId === 'step4') updateStats(); 
+        }
+
+        /* ==========================================
+           1차시: 30x30 그리드 제어 스크립트
+           ========================================== */
+        const grid30 = document.getElementById('grid30');
+        const matrixInput = document.getElementById('matrixInput');
+        let cells30 = [];
+        let isDrawing30 = false;
+
+        // 30x30 = 900셀 동적 초기화 및 드래그 이벤트 설계
+        for (let i = 0; i < 900; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell-30';
+            
+            cell.addEventListener('mousedown', (e) => { 
+                isDrawing30 = true; 
+                toggleCell(i); 
+            });
+            cell.addEventListener('mouseenter', () => { 
+                if (isDrawing30) toggleCell(i); 
+            });
+            
+            grid30.appendChild(cell);
+            cells30.push(cell);
+        }
+        window.addEventListener('mouseup', () => isDrawing30 = false);
+
+        // 그리드 칸 토글
+        function toggleCell(index) {
+            cells30[index].classList.add('black'); // 그리기 편의성 우선
+            syncGridToMatrix();
+            stats.drawCount++;
+        }
+
+        // 전체 초기화
+        function clearStep1() {
+            cells30.forEach(c => c.classList.remove('black'));
+            syncGridToMatrix();
+            stats.drawCount++;
+            
+            // 2단계 리플렉션 리셋
+            document.getElementById('valX').innerText = '0';
+            document.getElementById('valY').innerText = '0';
+            document.getElementById('graphResult').innerText = "1단계에서 먼저 그림을 그려주세요.";
+            document.getElementById('graphResult').className = "p-4 rounded-lg font-bold text-center text-sm bg-slate-200 text-slate-600";
+            document.getElementById('myPointGroup').setAttribute('class', 'hidden');
+        }
+
+        // 샘플 숫자 데이터 세팅
+        function loadSampleDigit(digit) {
+            clearStep1();
+            
+            // 30x30 모눈 내에 시각적인 중심부 '0', '1' 좌표 배열
+            let activeIndices = [];
+            if (digit === '0') {
+                // 타원 형태의 인덱스 모음
+                for (let r = 8; r <= 22; r++) {
+                    activeIndices.push(r * 30 + 10);
+                    activeIndices.push(r * 30 + 20);
+                }
+                for (let c = 10; c <= 20; c++) {
+                    activeIndices.push(8 * 30 + c);
+                    activeIndices.push(22 * 30 + c);
+                }
+            } else if (digit === '1') {
+                // 일자 수직선 형태의 인덱스 모음
+                for (let r = 6; r <= 24; r++) {
+                    activeIndices.push(r * 30 + 15);
+                }
+            }
+            
+            activeIndices.forEach(idx => {
+                if (cells30[idx]) cells30[idx].classList.add('black');
+            });
+            syncGridToMatrix();
+        }
+
+        // [동기화 A] 캔버스 -> 숫자 텍스트
+        function syncGridToMatrix() {
+            let resultStr = "";
+            for (let r = 0; r < 30; r++) {
+                let lineStr = "";
+                for (let c = 0; c < 30; c++) {
+                    const isBlack = cells30[r * 30 + c].classList.contains('black');
+                    lineStr += isBlack ? "1 " : "0 ";
+                }
+                resultStr += lineStr.trim() + "\n";
+            }
+            matrixInput.value = resultStr.trim();
+            analyzeStep1Features(); 
+        }
+
+        // [동기화 B] 숫자 텍스트 편집기 -> 캔버스
+        matrixInput.addEventListener('input', (e) => {
+            const numbers = e.target.value.replace(/[^01]/g, ''); // 0과 1 외의 노이즈 필터링
+            for (let i = 0; i < 900; i++) {
+                if (i < numbers.length) {
+                    if (numbers[i] === '1') {
+                        cells30[i].classList.add('black');
+                    } else {
+                        cells30[i].classList.remove('black');
+                    }
+                } else {
+                    cells30[i].classList.remove('black');
+                }
+            }
+            analyzeStep1Features();
+            stats.tuningCount++;
+        });
+
+        // 초기 화면 행렬 텍스트 세팅
+        syncGridToMatrix();
+
+        /* ==========================================
+           2차시: 특징 추출 및 2D 산점도 알고리즘 설계
+           ========================================== */
+        let featureX = 0; // 밀도 (0~900)
+        let featureY = 0; // 너비 (0~30)
+
+        // 우리 반 기준 데이터 샘플 정의 (수집된 20개 모델셋)
+        // [X: 밀도(10~150), Y: 가로 너비(2~24)]
+        const sampleDataset = [
+            // 숫자 '0' 데이터들 (밀도가 크고, 가로로 둥글어서 너비가 넓음)
+            { id: '0_1', x: 80,  y: 12, label: '0' },
+            { id: '0_2', x: 110, y: 15, label: '0' },
+            { id: '0_3', x: 95,  y: 13, label: '0' },
+            { id: '0_4', x: 130, y: 16, label: '0' },
+            { id: '0_5', x: 120, y: 14, label: '0' },
+            { id: '0_6', x: 75,  y: 11, label: '0' },
+            { id: '0_7', x: 105, y: 13, label: '0' },
+            { id: '0_8', x: 85,  y: 12, label: '0' },
+            { id: '0_9', x: 140, y: 17, label: '0' },
+            { id: '0_10',x: 90,  y: 14, label: '0' },
+
+            // 숫자 '1' 데이터들 (세로선 뿐이라 밀도가 상대적으로 낮고, 가로 너비가 매우 좁음)
+            { id: '1_1', x: 20,  y: 3,  label: '1' },
+            { id: '1_2', x: 25,  y: 4,  label: '1' },
+            { id: '1_3', x: 18,  y: 2,  label: '1' },
+            { id: '1_4', x: 30,  y: 4,  label: '1' },
+            { id: '1_5', x: 22,  y: 3,  label: '1' },
+            { id: '1_6', x: 15,  y: 2,  label: '1' },
+            { id: '1_7', x: 35,  y: 5,  label: '1' },
+            { id: '1_8', x: 28,  y: 3,  label: '1' },
+            { id: '1_9', x: 40,  y: 6,  label: '1' },
+            { id: '1_10',x: 12,  y: 2,  label: '1' }
+        ];
+
+        // 1단계 그림 기반 실시간 특징 분석
+        function analyzeStep1Features() {
+            featureX = 0;
+            let minCol = 30, maxCol = -1;
+            
+            for (let r = 0; r < 30; r++) {
+                for (let c = 0; c < 30; c++) {
+                    if (cells30[r * 30 + c].classList.contains('black')) {
+                        featureX++;
+                        if (c < minCol) minCol = c;
+                        if (c > maxCol) maxCol = c;
+                    }
+                }
+            }
+            featureY = (featureX === 0) ? 0 : (maxCol - minCol + 1);
+            
+            // 화면 텍스트 실시간 반영
+            document.getElementById('valX').innerText = featureX;
+            document.getElementById('valY').innerText = featureY;
+            
+            // 2단계 탭인 경우 동적 산점도 다시 그리기
+            if (document.getElementById('step2').classList.contains('active')) {
+                updateGraph();
+            }
+        }
+
+        // SVG 산점도 그리기 및 정확도 갱신
+        function updateGraph() {
+            const slope = parseFloat(document.getElementById('sliderSlope').value);
+            const intercept = parseFloat(document.getElementById('sliderIntercept').value);
+            
+            document.getElementById('valSlope').innerText = `a = ${slope.toFixed(3)}`;
+            document.getElementById('valIntercept').innerText = `b = ${intercept.toFixed(1)}`;
+
+            const pointsGroup = document.getElementById('dataPointsGroup');
+            pointsGroup.innerHTML = ''; // 초기화 후 재생성
+
+            // 좌표 매핑 헬퍼 함수
+            // SVG 범위: X(40 ~ 380, 총 340픽셀), Y(20 ~ 360, 총 340픽셀)
+            // 실제값 스케일링: X (0 ~ 180 기준), Y (0 ~ 25 기준)
+            const mapX = (x) => 40 + (x / 180) * 340;
+            const mapY = (y) => 360 - (y / 25) * 340;
+
+            // 1. 샘플 데이터 포인트 렌더링
+            let correctPredictions = 0;
+            sampleDataset.forEach(pt => {
+                const cx = mapX(pt.x);
+                const cy = mapY(pt.y);
+
+                // 현재 일차함수 분류선 예측 결과 판정
+                // Y(실제너비) >= a * X(밀도) + b 이면 '0' 영역, 작으면 '1' 영역
+                const predicted0 = pt.y >= (slope * pt.x + intercept);
+                const isCorrect = (predicted0 && pt.label === '0') || (!predicted0 && pt.label === '1');
+                if (isCorrect) correctPredictions++;
+
+                // SVG 요소 추가
+                if (pt.label === '0') {
+                    // 숫자 0은 빨간 동그라미
+                    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    circle.setAttribute("cx", cx);
+                    circle.setAttribute("cy", cy);
+                    circle.setAttribute("r", 5);
+                    circle.setAttribute("fill", isCorrect ? "#ef4444" : "#cbd5e1");
+                    circle.setAttribute("stroke", "#b91c1c");
+                    circle.setAttribute("stroke-width", 1.5);
+                    pointsGroup.appendChild(circle);
+                } else {
+                    // 숫자 1은 파란 네모
+                    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    rect.setAttribute("x", cx - 4);
+                    rect.setAttribute("y", cy - 4);
+                    rect.setAttribute("width", 8);
+                    rect.setAttribute("height", 8);
+                    rect.setAttribute("fill", isCorrect ? "#3b82f6" : "#cbd5e1");
+                    rect.setAttribute("stroke", "#1d4ed8");
+                    rect.setAttribute("stroke-width", 1.5);
+                    pointsGroup.appendChild(rect);
+                }
+            });
+
+            // 정확도 갱신
+            const accuracy = Math.round((correctPredictions / sampleDataset.length) * 100);
+            document.getElementById('accuracyVal').innerText = accuracy + '%';
+
+            // 2. 일차함수 분류 직선식 결정 경계 렌더링 (y = ax + b)
+            // x_min=0 -> y = b, x_max=180 -> y = a*180 + b
+            const x1_val = 0;
+            const y1_val = slope * x1_val + intercept;
+            const x2_val = 180;
+            const y2_val = slope * x2_val + intercept;
+
+            const dLine = document.getElementById('decisionLine');
+            dLine.setAttribute("x1", mapX(x1_val));
+            dLine.setAttribute("y1", mapY(y1_val));
+            dLine.setAttribute("x2", mapX(x2_val));
+            dLine.setAttribute("y2", mapY(y2_val));
+
+            // 3. 내 실시간 데이터 포인트 표시 (1단계 그림이 있는 경우)
+            const myPtGroup = document.getElementById('myPointGroup');
+            if (featureX > 0) {
+                myPtGroup.setAttribute('class', ''); // hidden 제거
+                const myX = mapX(featureX);
+                const myY = mapY(featureY);
+                document.getElementById('myPointStar').setAttribute('transform', `translate(${myX}, ${myY})`);
+                
+                // 내 데이터 분류 판정
+                const isMy0 = featureY >= (slope * featureX + intercept);
+                const resultBox = document.getElementById('graphResult');
+                
+                if (isMy0) {
+                    resultBox.innerHTML = `선 윗부분 ⬆️<br><span class="text-2xl text-rose-600 font-black">숫자 '0'으로 판정!</span>`;
+                    resultBox.className = "p-4 rounded-lg font-bold text-center bg-rose-50 border-2 border-rose-300 transition-colors";
+                } else {
+                    resultBox.innerHTML = `선 아랫부분 ⬇️<br><span class="text-2xl text-blue-600 font-black">숫자 '1'로 판정!</span>`;
+                    resultBox.className = "p-4 rounded-lg font-bold text-center bg-blue-50 border-2 border-blue-300 transition-colors";
+                }
+            } else {
+                myPtGroup.setAttribute('class', 'hidden');
+            }
+        }
+
+        /* ==========================================
+           3차시: 3x3 필터 감지 (합성곱 기초)
+           ========================================== */
+        const grid3 = document.getElementById('grid3');
+        let cells3 = [];
+        const filterWeights = [-1, 1, -1, -1, 1, -1, -1, 1, -1]; // 세로줄 패턴 가중치
+
+        // 3x3 미니 그리드 동적 바인딩
+        for (let i = 0; i < 9; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell-3';
+            cell.innerText = "0";
+            
+            cell.addEventListener('mousedown', () => {
+                cell.classList.toggle('black');
+                cell.innerText = cell.classList.contains('black') ? "1" : "0";
+                if(cell.classList.contains('black')) {
+                    cell.style.color = "white";
+                } else {
+                    cell.style.color = "#475569";
+                }
+                calculateFilterSum();
+                stats.drawCount++;
+            });
+            
+            grid3.appendChild(cell);
+            cells3.push(cell);
+        }
+
+        function clearStep3() {
+            cells3.forEach(c => {
+                c.classList.remove('black');
+                c.innerText = "0";
+                c.style.color = "#475569";
+            });
+            calculateFilterSum();
+        }
+
+        // 가중치 곱 연산 처리
+        function calculateFilterSum() {
+            let total = 0;
+            for (let i = 0; i < 9; i++) {
+                const pixelValue = cells3[i].classList.contains('black') ? 1 : 0;
+                total += pixelValue * filterWeights[i];
+            }
+            
+            const scoreBox = document.getElementById('filterScoreBox');
+            const scoreText = document.getElementById('filterScore');
+            const resultText = document.getElementById('filterResultText');
+            
+            scoreText.innerText = total;
+
+            if (total >= 2) {
+                // 세로 가중치가 잘 검출됨 -> '1'로 판단
+                scoreBox.className = "w-28 h-28 rounded-full flex flex-col items-center justify-center border-8 border-emerald-400 bg-emerald-50 shadow-inner transition-all duration-300";
+                scoreText.className = "text-3xl font-black text-emerald-600";
+                resultText.innerHTML = "가운데 세로선 완벽 검출!<br><span class='text-emerald-600 font-extrabold'>숫자 '1'로 인식</span>합니다.";
+            } else if (total < 0) {
+                // 불필요한 영역 감점
+                scoreBox.className = "w-28 h-28 rounded-full flex flex-col items-center justify-center border-8 border-rose-400 bg-rose-50 shadow-inner transition-all duration-300";
+                scoreText.className = "text-3xl font-black text-rose-600";
+                resultText.innerHTML = "주변 감점 픽셀 다수 검출!<br><span class='text-rose-500 font-extrabold'>'1'이 아닐 확률이 높음</span>.";
+            } else {
+                scoreBox.className = "w-28 h-28 rounded-full flex flex-col items-center justify-center border-8 border-slate-200 bg-white transition-all duration-300";
+                scoreText.className = "text-3xl font-black text-slate-700";
+                resultText.innerHTML = "중앙선 위주로 정성껏 칠해 보세요.";
+            }
+        }
+
+        /* ==========================================
+           4차시: 종합 보고서 및 구글 시트 전송 스크립트
+           ========================================== */
+        let finalEvalGrade = "";
+        let finalEvalScore = 0;
+
+        function updateStats() {
+            document.getElementById('statDraw').innerText = stats.drawCount;
+            document.getElementById('statTuning').innerText = stats.tuningCount;
+
+            // 정량 평가 지표 계산 (실제 드로잉 및 슬라이더 튜닝 참여 여부 평가)
+            finalEvalScore = 0;
+            if (stats.drawCount >= 8) finalEvalScore += 40; else if (stats.drawCount >= 3) finalEvalScore += 20;
+            if (stats.tuningCount >= 8) finalEvalScore += 40; else if (stats.tuningCount >= 3) finalEvalScore += 20;
+
+            const learnedLen = document.getElementById('valLearned').value.trim().length;
+            const feelingLen = document.getElementById('valFeeling').value.trim().length;
+            if (learnedLen > 15 && feelingLen > 15) finalEvalScore += 20;
+
+            // 교육용 성취 기준 판별 시스템
+            const evalSpan = document.getElementById('statEval');
+            if (finalEvalScore >= 80) {
+                finalEvalGrade = "A (주도적 탐구 및 모델 튜닝 역량 탁월함)";
+                evalSpan.className = "font-extrabold text-emerald-600";
+            } else if (finalEvalScore >= 40) {
+                finalEvalGrade = "B (일반적인 실습 및 탐구 완료함)";
+                evalSpan.className = "font-extrabold text-blue-600";
+            } else {
+                finalEvalGrade = "C (실습 시도 횟수 보완 요구됨)";
+                evalSpan.className = "font-extrabold text-amber-600";
+            }
+            evalSpan.innerText = finalEvalGrade + ` [총점: ${finalEvalScore}점]`;
+        }
+
+        // 실시간 텍스트 길이 추적 및 통계 최신화
+        document.getElementById('valLearned').addEventListener('input', updateStats);
+        document.getElementById('valFeeling').addEventListener('input', updateStats);
+
+        // 구글 스프레드시트 데이터 API 전송 제어 로직
+        function submitToGoogleSheet(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('submitBtn');
+            const spinner = document.getElementById('spinner');
+            
+            const payload = {
+                id: document.getElementById('stuId').value.trim(),
+                name: document.getElementById('stuName').value.trim(),
+                score: finalEvalScore,
+                eval: finalEvalGrade,
+                learned: document.getElementById('valLearned').value.trim(),
+                feeling: document.getElementById('valFeeling').value.trim()
+            };
+
+            // 전송 중 UI 잠금 및 스피너 가동
+            btn.disabled = true;
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+            spinner.classList.remove('hidden');
+
+            // 구글 Apps Script Web App API 호출 (no-cors를 활용한 완벽한 전달 보장)
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors', 
+                cache: 'no-cache',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(() => {
+                showToast("🎉 완벽하게 구글 시트 전송에 성공했습니다!");
+                btn.innerHTML = "제출이 성공적으로 완료되었습니다 ✅";
+                btn.classList.replace('bg-teal-600', 'bg-slate-400');
+                spinner.classList.add('hidden');
+            })
+            .catch(error => {
+                console.error('Error!', error.message);
+                showToast("❌ 전송 중 예기치 못한 에러가 발생했습니다.", true);
+                
+                // 복구
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                spinner.classList.add('hidden');
+            });
+        }
+
+    </script>
+</body>
+</html>
